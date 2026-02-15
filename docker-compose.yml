@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  mysql-query-whisperer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mysql-query-whisperer
+    ports:
+      - "7860:7860"
+    env_file:
+      - .env.docker
+    volumes:
+      # Persist vector store
+      - ./vectorstore:/app/vectorstore
+      - ./chroma_db:/app/chroma_db
+    restart: unless-stopped
+    networks:
+      - app-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-db
+    ports:
+      - "3307:3306"  # External port 3307 to avoid conflict with local MySQL
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    restart: unless-stopped
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  mysql-data:

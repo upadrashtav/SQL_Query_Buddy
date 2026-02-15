@@ -1,0 +1,6 @@
+FROM mysql:8.0
+
+# Copy initialization scripts
+COPY init-scripts/retail_db_backup.sql /docker-entrypoint-initdb.d/
+
+# MySQL will automatically run any .sql files in /docker-entrypoint-initdb.d/ on first startup

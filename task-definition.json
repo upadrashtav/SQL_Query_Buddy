@@ -1,0 +1,120 @@
+{
+  "family": "sql-query-buddy",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "2048",
+  "memory": "4096",
+  "executionRoleArn": "arn:aws:iam::919381652897:role/ecsTaskExecutionRole",
+  "containerDefinitions": [
+    {
+      "name": "mysql",
+      "image": "919381652897.dkr.ecr.us-east-2.amazonaws.com/sql-query-buddy-mysql:latest",
+      "essential": true,
+      "memory": 1024,
+      "portMappings": [
+        {
+          "containerPort": 3306,
+          "protocol": "tcp"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "MYSQL_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:us-east-2:919381652897:secret:sql-query-buddy/mysql-password-Vp4ggo"
+        }
+      ],
+      "environment": [
+        {
+          "name": "MYSQL_ROOT_PASSWORD",
+          "value": "your-mysql-password-here"
+        },
+        {
+          "name": "MYSQL_DATABASE",
+          "value": "retail_db"
+        }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$MYSQL_ROOT_PASSWORD || exit 1"],
+        "interval": 10,
+        "timeout": 5,
+        "retries": 5,
+        "startPeriod": 30
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-create-group": "true",
+          "awslogs-group": "/ecs/mysql",
+          "awslogs-region": "us-east-2",
+          "awslogs-stream-prefix": "mysql"
+        }
+      }
+    },
+    {
+      "name": "sql-query-buddy",
+      "image": "919381652897.dkr.ecr.us-east-2.amazonaws.com/genai/sqlquerybuddy:latest",
+      "essential": true,
+      "memory": 3072,
+      "dependsOn": [
+        {
+          "containerName": "mysql",
+          "condition": "HEALTHY"
+        }
+      ],
+      "portMappings": [
+        {
+          "containerPort": 7860,
+          "protocol": "tcp"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "OPENAI_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:us-east-2:919381652897:secret:sql-query-buddy/openai-key-Bvqpr7"
+        },
+        {
+          "name": "MYSQL_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:us-east-2:919381652897:secret:sql-query-buddy/mysql-password-Vp4ggo"
+        }
+      ],
+      "environment": [
+        {
+          "name": "OPENAI_MODEL",
+          "value": "gpt-4"
+        },
+        {
+          "name": "MYSQL_HOST",
+          "value": "localhost"
+        },
+        {
+          "name": "MYSQL_PORT",
+          "value": "3306"
+        },
+        {
+          "name": "MYSQL_USER",
+          "value": "root"
+        },
+        {
+          "name": "MYSQL_DATABASE",
+          "value": "retail_db"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-create-group": "true",
+          "awslogs-group": "/ecs/sql-query-buddy",
+          "awslogs-region": "us-east-2",
+          "awslogs-stream-prefix": "ecs"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -f http://localhost:7860/ || exit 1"],
+        "interval": 30,
+        "timeout": 10,
+        "retries": 5,
+        "startPeriod": 120
+      }
+    }
+  ]
+}
